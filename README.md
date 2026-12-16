@@ -33,14 +33,13 @@ Software engineer in Chandigarh, India. I build backend services in Python and w
 
 ### Activity
 
-<p align="center">
-  <img src="./profile-3d-contrib/profile-mono.svg" alt="3D contribution graph" width="100%"/>
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./profile-3d-contrib/profile-night-green.svg"/>
+  <img src="./profile-3d-contrib/profile-green-animate.svg" alt="3D contribution graph" width="100%"/>
+</picture>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)"  srcset="./dist/fish-dark.svg"/>
-    <source media="(prefers-color-scheme: light)" srcset="./dist/fish-light.svg"/>
-    <img src="./dist/fish-light.svg" alt="Contribution grid with a fish eating the empty days" width="100%"/>
-  </picture>
-</p>
+### Contributions by year
+
+<!-- FISH:START -->
+<!-- This section is filled in automatically by the workflow -->
+<!-- FISH:END -->
