@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
 fish_eater.py — draws your GitHub contribution grid as an animated SVG in which
-a small fish swims around and eats every *blank* day, trailing bubbles and
-water droplets. Filled days (your contributions) are left untouched.
+a small golden fish swims around and eats every *blank* day, with bubbles and
+water droplets around it. Days with contributions are left untouched.
+
+One animation is made for every year since the GitHub account was created
+(newest first), in GitHub's own green colours, for light and dark mode.
+If --readme is given, the section between
+<!-- FISH:START --> and <!-- FISH:END --> in that file is rewritten to show
+every year automatically.
 
 Usage
-  python scripts/fish_eater.py --user ayushiraj02 --out dist      # live data (needs GITHUB_TOKEN)
-  python scripts/fish_eater.py --demo --out dist                  # random demo data, no token
-
-Outputs
-  dist/fish-light.svg  and  dist/fish-dark.svg
+  python scripts/fish_eater.py --user ayushiraj02 --out dist --readme README.md   # live (needs GITHUB_TOKEN)
+  python scripts/fish_eater.py --demo --out dist                                  # random demo data
 
 Standard library only — no pip installs needed.
 """
@@ -31,25 +34,21 @@ PAD_R = 14
 PAD_B = 6
 
 # ---------------------------------------------------------------- themes ----
-# One hue (teal) in different shades
+# GitHub's own contribution greens; water accents in blue
 THEMES = {
     "light": {
-        "levels": ["#ebf2f1", "#b7e4dc", "#5fbfb0", "#1f8f80", "#0f5c54"],
-        "text": "#4a6964",
-        "bubble": "#1f8f80",
-        "drop": "#5fbfb0",
-        "ripple": "#5fbfb0",
-        "body1": "#2aa898", "body2": "#0f5c54", "fin": "#0f766e",
-        "stripe": "#b7e4dc", "pupil": "#042f2e", "eye_ring": "#0f5c54",
+        "levels": ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
+        "text": "#57606a",
+        "bubble": "#54aeff",
+        "drop": "#0969da",
+        "ripple": "#54aeff",
     },
     "dark": {
-        "levels": ["#15201f", "#134e4a", "#0f766e", "#14b8a6", "#5eead4"],
-        "text": "#7f9e99",
-        "bubble": "#5eead4",
-        "drop": "#2dd4bf",
-        "ripple": "#14b8a6",
-        "body1": "#99f6e4", "body2": "#14b8a6", "fin": "#2dd4bf",
-        "stripe": "#0f766e", "pupil": "#042f2e", "eye_ring": "#0f766e",
+        "levels": ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"],
+        "text": "#8b949e",
+        "bubble": "#79c0ff",
+        "drop": "#a5d6ff",
+        "ripple": "#388bfd",
     },
 }
 
@@ -62,9 +61,9 @@ LEVEL_MAP = {
 }
 
 QUERY = """
-query($login: String!) {
+query($login: String!, $from: DateTime!, $to: DateTime!) {
   user(login: $login) {
-    contributionsCollection {
+    contributionsCollection(from: $from, to: $to) {
       contributionCalendar {
         totalContributions
         weeks { contributionDays { date weekday contributionLevel } }
@@ -73,43 +72,59 @@ query($login: String!) {
   }
 }"""
 
+CREATED_QUERY = """
+query($login: String!) { user(login: $login) { createdAt } }"""
+
 
 # ------------------------------------------------------------------ data ----
-def fetch_calendar(user: str, token: str):
-    """Return list of weeks; each week is a list of (date, weekday, level)."""
+def graphql(query: str, variables: dict, token: str):
     req = urllib.request.Request(
         "https://api.github.com/graphql",
-        data=json.dumps({"query": QUERY, "variables": {"login": user}}).encode(),
+        data=json.dumps({"query": query, "variables": variables}).encode(),
         headers={"Authorization": f"bearer {token}", "Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=30) as r:
         payload = json.load(r)
     if "errors" in payload:
         raise SystemExit(f"GitHub API error: {payload['errors']}")
-    weeks = payload["data"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
-    return [
+    return payload["data"]
+
+
+def fetch_year(user: str, token: str, year: int):
+    """Return (weeks, total) for one calendar year; weeks hold (date, weekday, level)."""
+    today = dt.datetime.now(dt.timezone.utc)
+    end = min(dt.datetime(year, 12, 31, 23, 59, 59, tzinfo=dt.timezone.utc), today)
+    data = graphql(
+        QUERY,
+        {"login": user, "from": f"{year}-01-01T00:00:00Z", "to": end.strftime("%Y-%m-%dT%H:%M:%SZ")},
+        token,
+    )
+    cal = data["user"]["contributionsCollection"]["contributionCalendar"]
+    weeks = [
         [(d["date"], d["weekday"], LEVEL_MAP.get(d["contributionLevel"], 0)) for d in w["contributionDays"]]
-        for w in weeks
+        for w in cal["weeks"]
     ]
+    return [w for w in weeks if w], cal["totalContributions"]
 
 
-def demo_calendar(seed: int = 7):
-    rnd = random.Random(seed)
+def demo_year(year: int):
+    rnd = random.Random(year)
     today = dt.date.today()
-    start = today - dt.timedelta(days=364)
-    start -= dt.timedelta(days=(start.weekday() + 1) % 7)  # back to Sunday
-    weeks, day = [], start
-    while day <= today:
-        week = []
-        for _ in range(7):
-            if day > today:
-                break
-            busy = 0.55 if day.weekday() < 5 else 0.25
-            lvl = rnd.choice([1, 1, 2, 2, 3, 4]) if rnd.random() < busy else 0
-            week.append((day.isoformat(), (day.weekday() + 1) % 7, lvl))
-            day += dt.timedelta(days=1)
+    day, last = dt.date(year, 1, 1), min(dt.date(year, 12, 31), today)
+    weeks, week, total = [], [], 0
+    while day <= last:
+        wd = (day.weekday() + 1) % 7          # Sunday = 0
+        if wd == 0 and week:
+            weeks.append(week)
+            week = []
+        busy = 0.5 if wd in (1, 2, 3, 4, 5) else 0.2
+        lvl = rnd.choice([1, 1, 2, 2, 3, 4]) if rnd.random() < busy else 0
+        total += lvl * 2
+        week.append((day.isoformat(), wd, lvl))
+        day += dt.timedelta(days=1)
+    if week:
         weeks.append(week)
-    return weeks
+    return weeks, total
 
 
 # ------------------------------------------------------------------ path ----
@@ -140,20 +155,23 @@ def pct(t, total):
 # ------------------------------------------------------------------ fish ----
 FISH = """
 <g class="fish-orient">
-  <g class="tail"><path d="M-8 0 L-16 -6.5 Q-13.5 0 -16 6.5 Z" fill="{fin}"/></g>
-  <path d="M-4 -6 Q0.5 -12 6 -5.5 Z" fill="{fin}"/>
+  <g class="tail"><path d="M-8 0 L-16 -6.5 Q-13.5 0 -16 6.5 Z" fill="#ff7a59"/></g>
+  <path d="M-4 -6 Q0.5 -12 6 -5.5 Z" fill="#ff8f6b"/>
   <ellipse cx="0" cy="0" rx="10.5" ry="7.2" fill="url(#fishBody)"/>
-  <path d="M-3 -6.2 Q-5.2 0 -3 6.2" stroke="{stripe}" stroke-width="1.3" fill="none"/>
-  <path d="M-1 2.5 Q-4 6 -6.5 4.5 Q-4 3.2 -1 2.5 Z" fill="{fin}"/>
-  <circle cx="5.2" cy="-2" r="2.6" fill="#ffffff" stroke="{eye_ring}" stroke-width=".5"/>
-  <circle cx="5.9" cy="-1.8" r="1.45" fill="{pupil}"/>
-  <circle cx="6.4" cy="-2.4" r=".5" fill="#ffffff"/>
-  <g class="mouth"><path d="M9.2 1 Q10.6 1.9 9.4 2.8" stroke="{pupil}" stroke-width=".9" fill="none" stroke-linecap="round"/></g>
+  <path d="M-3 -6.2 Q-5.2 0 -3 6.2" stroke="#ffd7a8" stroke-width="1.4" fill="none" opacity=".9"/>
+  <ellipse cx="1" cy="3" rx="6" ry="2.4" fill="#fff" opacity=".35"/>
+  <path d="M-1 2.5 Q-4 6 -6.5 4.5 Q-4 3.2 -1 2.5 Z" fill="#ff8f6b"/>
+  <circle cx="5.2" cy="-2" r="2.6" fill="#fff"/>
+  <circle cx="5.9" cy="-1.8" r="1.45" fill="#1f2328"/>
+  <circle cx="6.4" cy="-2.4" r=".5" fill="#fff"/>
+  <circle cx="3.2" cy="2.1" r="1.4" fill="#ff8fa3" opacity=".75"/>
+  <g class="mouth"><path d="M9.2 1 Q10.6 1.9 9.4 2.8" stroke="#8a3b12" stroke-width=".9" fill="none" stroke-linecap="round"/></g>
 </g>
 <g class="splash">
   <circle class="b b1" cx="11" cy="-7" r="1.6"/>
   <circle class="b b2" cx="8" cy="-10" r="1.1"/>
   <circle class="b b3" cx="13" cy="-11" r=".8"/>
+  <circle class="b b4" cx="-2" cy="-9" r="1.2"/>
   <path class="d d1" d="M0 -3.2 Q2 0 0 1.4 Q-2 0 0 -3.2 Z"/>
   <path class="d d2" d="M0 -3.2 Q2 0 0 1.4 Q-2 0 0 -3.2 Z"/>
 </g>"""
@@ -279,8 +297,8 @@ text{{fill:{th['text']};font:10px -apple-system,BlinkMacSystemFont,'Segoe UI',He
 .mouth{{transform-origin:9.5px 1.9px;animation:chomp .3s ease-in-out infinite alternate}}
 @keyframes wag{{from{{transform:rotate(-16deg)}}to{{transform:rotate(16deg)}}}}
 @keyframes chomp{{from{{transform:scale(1,1)}}to{{transform:scale(1.25,.45)}}}}
-.b{{fill:{th['bubble']};fill-opacity:.2;stroke:{th['bubble']};stroke-width:.8;animation:rise 1.6s ease-out infinite}}
-.b2{{animation-delay:-.55s}} .b3{{animation-delay:-1.1s}}
+.b{{fill:{th['bubble']};fill-opacity:.35;stroke:{th['bubble']};stroke-width:.8;animation:rise 1.6s ease-out infinite}}
+.b2{{animation-delay:-.4s}} .b3{{animation-delay:-.8s}} .b4{{animation-delay:-1.2s}}
 @keyframes rise{{0%{{transform:translate(0,4px);opacity:0}}20%{{opacity:1}}100%{{transform:translate(3px,-12px);opacity:0}}}}
 .d{{fill:{th['drop']};opacity:.85}}
 .d1{{animation:drip1 1.3s ease-in-out infinite}}
@@ -295,40 +313,80 @@ text{{fill:{th['text']};font:10px -apple-system,BlinkMacSystemFont,'Segoe UI',He
 <title>Fish eating blank contribution days</title>
 <defs>
   <linearGradient id="fishBody" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="{th['body1']}"/>
-    <stop offset="1" stop-color="{th['body2']}"/>
+    <stop offset="0" stop-color="#ffc857"/>
+    <stop offset="1" stop-color="#ff6f61"/>
   </linearGradient>
 </defs>
 <style>{''.join(css)}</style>
 {''.join(labels)}
 {''.join(rects)}
 {''.join(ripples)}
-<g class="fish"><g transform="scale(1.3)">{FISH.format(**th)}</g></g>
+<g class="fish"><g transform="scale(1.3)">{FISH}</g></g>
 </svg>
 """
+
+
+def update_readme(path: str, entries, out_dir: str):
+    """Rewrite the block between FISH markers with one picture per year."""
+    start, end = "<!-- FISH:START -->", "<!-- FISH:END -->"
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if start not in text or end not in text:
+        print(f"{path}: FISH markers not found, README left unchanged")
+        return
+    rel = out_dir.strip("./")
+    blocks = []
+    for year, total in entries:
+        blocks.append(
+            f"""**{year}** · {total:,} contributions
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./{rel}/fish-{year}-dark.svg"/>
+  <img src="./{rel}/fish-{year}-light.svg" alt="{year} contribution grid with a fish eating the empty days" width="100%"/>
+</picture>
+"""
+        )
+    new = text[: text.index(start) + len(start)] + "\n" + "\n".join(blocks) + text[text.index(end):]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(new)
+    print(f"updated {path} with {len(entries)} year(s)")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--user", default=os.getenv("GITHUB_USER", ""))
     ap.add_argument("--out", default="dist")
+    ap.add_argument("--readme", help="README to update between FISH markers")
+    ap.add_argument("--max-years", type=int, default=6, help="newest N years to draw")
     ap.add_argument("--demo", action="store_true", help="use random data instead of the GitHub API")
     args = ap.parse_args()
 
+    this_year = dt.date.today().year
     if args.demo:
-        weeks = demo_calendar()
+        years = list(range(this_year, this_year - 3, -1))
+        get = demo_year
     else:
         token = os.getenv("GITHUB_TOKEN")
         if not (token and args.user):
             raise SystemExit("Set GITHUB_TOKEN and --user (or use --demo).")
-        weeks = fetch_calendar(args.user, token)
+        created = graphql(CREATED_QUERY, {"login": args.user}, token)["user"]["createdAt"]
+        first = int(created[:4])
+        years = list(range(this_year, first - 1, -1))[: args.max_years]
+        get = lambda y: fetch_year(args.user, token, y)
 
     os.makedirs(args.out, exist_ok=True)
-    for name in THEMES:
-        path = os.path.join(args.out, f"fish-{name}.svg")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(build_svg(weeks, name))
-        print(f"wrote {path}  ({os.path.getsize(path) / 1024:.0f} KB)")
+    entries = []
+    for year in years:
+        weeks, total = get(year)
+        for name in THEMES:
+            path = os.path.join(args.out, f"fish-{year}-{name}.svg")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(build_svg(weeks, name))
+            print(f"wrote {path}  ({os.path.getsize(path) / 1024:.0f} KB)")
+        entries.append((year, total))
+
+    if args.readme:
+        update_readme(args.readme, entries, args.out)
 
 
 if __name__ == "__main__":
