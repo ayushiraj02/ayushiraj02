@@ -41,31 +41,38 @@ Software engineer in Chandigarh, India. I build backend services in Python and w
 ### Contributions by year
 
 <!-- FISH:START -->
-**2026** · 357 contributions
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./dist/fish-2026-dark.svg"/>
-  <img src="./dist/fish-2026-light.svg" alt="2026 contribution grid with a fish eating the empty days" width="100%"/>
+  <source media="(prefers-color-scheme: dark)" srcset="./dist/fish-dark.svg"/>
+  <img src="./dist/fish-light.svg" alt="Contribution graph with a fish eating the empty days" width="100%"/>
 </picture>
 
-**2025** · 181 contributions
+<details>
+<summary>2025 · 181 contributions</summary>
+<br/>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./dist/fish-2025-dark.svg"/>
-  <img src="./dist/fish-2025-light.svg" alt="2025 contribution grid with a fish eating the empty days" width="100%"/>
+  <img src="./dist/fish-2025-light.svg" alt="2025 contribution graph" width="100%"/>
 </picture>
+</details>
 
-**2024** · 62 contributions
+<details>
+<summary>2024 · 62 contributions</summary>
+<br/>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./dist/fish-2024-dark.svg"/>
-  <img src="./dist/fish-2024-light.svg" alt="2024 contribution grid with a fish eating the empty days" width="100%"/>
+  <img src="./dist/fish-2024-light.svg" alt="2024 contribution graph" width="100%"/>
 </picture>
+</details>
 
-**2023** · 12 contributions
+<details>
+<summary>2023 · 12 contributions</summary>
+<br/>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./dist/fish-2023-dark.svg"/>
-  <img src="./dist/fish-2023-light.svg" alt="2023 contribution grid with a fish eating the empty days" width="100%"/>
+  <img src="./dist/fish-2023-light.svg" alt="2023 contribution graph" width="100%"/>
 </picture>
+</details>
 <!-- FISH:END -->
