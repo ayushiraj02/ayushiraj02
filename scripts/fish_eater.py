@@ -4,11 +4,11 @@ fish_eater.py — draws your GitHub contribution grid as an animated SVG in whic
 a small golden fish swims around and eats every *blank* day, with bubbles and
 water droplets around it. Days with contributions are left untouched.
 
-One animation is made for every year since the GitHub account was created
-(newest first), in GitHub's own green colours, for light and dark mode.
-If --readme is given, the section between
-<!-- FISH:START --> and <!-- FISH:END --> in that file is rewritten to show
-every year automatically.
+It draws the last 12 months (like the GitHub profile graph) plus each earlier
+calendar year, in GitHub's own green colours, for light and dark mode.
+If --readme is given, the section between <!-- FISH:START --> and
+<!-- FISH:END --> is rewritten: the main chart is shown, and each earlier
+year sits in a collapsed section the visitor can click open.
 
 Usage
   python scripts/fish_eater.py --user ayushiraj02 --out dist --readme README.md   # live (needs GITHUB_TOKEN)
@@ -39,6 +39,8 @@ THEMES = {
     "light": {
         "levels": ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
         "text": "#57606a",
+        "title": "#1f2328",
+        "border": "#d0d7de",
         "bubble": "#54aeff",
         "drop": "#0969da",
         "ripple": "#54aeff",
@@ -46,6 +48,8 @@ THEMES = {
     "dark": {
         "levels": ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"],
         "text": "#8b949e",
+        "title": "#e6edf3",
+        "border": "#30363d",
         "bubble": "#79c0ff",
         "drop": "#a5d6ff",
         "ripple": "#388bfd",
@@ -105,6 +109,49 @@ def fetch_year(user: str, token: str, year: int):
         for w in cal["weeks"]
     ]
     return [w for w in weeks if w], cal["totalContributions"]
+
+
+LAST_YEAR_QUERY = """
+query($login: String!) {
+  user(login: $login) {
+    contributionsCollection {
+      contributionCalendar {
+        totalContributions
+        weeks { contributionDays { date weekday contributionLevel } }
+      }
+    }
+  }
+}"""
+
+
+def fetch_last_year(user: str, token: str):
+    """The same rolling 12-month calendar GitHub shows on the profile page."""
+    cal = graphql(LAST_YEAR_QUERY, {"login": user}, token)["user"]["contributionsCollection"]["contributionCalendar"]
+    weeks = [
+        [(d["date"], d["weekday"], LEVEL_MAP.get(d["contributionLevel"], 0)) for d in w["contributionDays"]]
+        for w in cal["weeks"]
+    ]
+    return [w for w in weeks if w], cal["totalContributions"]
+
+
+def demo_last_year():
+    rnd = random.Random(1)
+    today = dt.date.today()
+    day = today - dt.timedelta(days=364)
+    day -= dt.timedelta(days=(day.weekday() + 1) % 7)
+    weeks, week, total = [], [], 0
+    while day <= today:
+        wd = (day.weekday() + 1) % 7
+        if wd == 0 and week:
+            weeks.append(week)
+            week = []
+        lvl = rnd.choice([1, 1, 2, 3, 4]) if rnd.random() < 0.3 else 0
+        total += lvl * 2
+        week.append((day.isoformat(), wd, lvl))
+        day += dt.timedelta(days=1)
+    if week:
+        weeks.append(week)
+    return weeks, total
 
 
 def demo_year(year: int):
@@ -177,7 +224,7 @@ FISH = """
 </g>"""
 
 
-def build_svg(weeks, theme_name: str) -> str:
+def build_svg(weeks, theme_name: str, title: str = "") -> str:
     th = THEMES[theme_name]
     n_cols = len(weeks)
     width = PAD_L + n_cols * STEP - GAP + PAD_R
@@ -272,17 +319,21 @@ def build_svg(weeks, theme_name: str) -> str:
             )
 
     # ---- month + weekday labels
-    labels, last_month = [], None
+    labels, changes, last_month = [], [], None
     for c, week in enumerate(weeks):
         if not week:
             continue
         d = dt.date.fromisoformat(week[0][0])
-        if d.month != last_month and c < n_cols - 2:
-            if last_month is not None or d.day <= 7:
-                labels.append(
-                    f'<text x="{PAD_L + c * STEP}" y="{PAD_T - 9}">{d.strftime("%b")}</text>'
-                )
+        if d.month != last_month:
+            changes.append((c, d))
             last_month = d.month
+    for i, (c, d) in enumerate(changes):
+        nxt = changes[i + 1][0] if i + 1 < len(changes) else n_cols
+        if nxt - c < 2 and i == 0:      # first month barely visible: skip, like GitHub
+            continue
+        if c > n_cols - 2:              # too close to the right edge for a label
+            continue
+        labels.append(f'<text x="{PAD_L + c * STEP}" y="{PAD_T - 9}">{d.strftime("%b")}</text>')
     for wd, name in ((1, "Mon"), (3, "Wed"), (5, "Fri")):
         labels.append(f'<text x="2" y="{PAD_T + wd * STEP + CELL - 2}">{name}</text>')
 
@@ -309,25 +360,54 @@ text{{fill:{th['text']};font:10px -apple-system,BlinkMacSystemFont,'Segoe UI',He
 """
     )
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">
-<title>Fish eating blank contribution days</title>
+    # ---- GitHub-style frame: title above, bordered box, Less/More legend
+    TITLE_H, INSET_X, INSET_Y, FOOT_H = 30, 8, 6, 28
+    box_w = width + 2 * INSET_X
+    box_h = INSET_Y + height + FOOT_H
+    svg_w, svg_h = box_w + 1, TITLE_H + box_h + 1
+    lx = box_w - 8 - (5 * STEP) - 30
+    ly = TITLE_H + INSET_Y + height + 9
+    legend = [f'<text class="small" x="{lx - 30}" y="{ly + 9}">Less</text>']
+    for i, colour in enumerate(th["levels"]):
+        legend.append(f'<rect x="{lx + i * STEP}" y="{ly}" width="{CELL}" height="{CELL}" rx="2.5" fill="{colour}"/>')
+    legend.append(f'<text class="small" x="{lx + 5 * STEP + 4}" y="{ly + 9}">More</text>')
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{svg_w}" height="{svg_h}" viewBox="0 0 {svg_w} {svg_h}">
+<title>{title or "Contribution graph"}</title>
 <defs>
   <linearGradient id="fishBody" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" stop-color="#ffc857"/>
     <stop offset="1" stop-color="#ff6f61"/>
   </linearGradient>
+  <clipPath id="box"><rect x="{-INSET_X + 1}" y="{-INSET_Y + 1}" width="{box_w - 2}" height="{box_h - 2}" rx="6"/></clipPath>
 </defs>
-<style>{''.join(css)}</style>
+<style>{''.join(css)}
+.title{{fill:{th['title']};font:400 15px -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}}
+.small{{font-size:11px}}</style>
+<text class="title" x="1" y="19">{title}</text>
+<rect x="0.5" y="{TITLE_H + 0.5}" width="{box_w}" height="{box_h}" rx="6" fill="none" stroke="{th['border']}"/>
+<g transform="translate({INSET_X},{TITLE_H + INSET_Y})">
 {''.join(labels)}
 {''.join(rects)}
 {''.join(ripples)}
-<g class="fish"><g transform="scale(1.3)">{FISH}</g></g>
+<g clip-path="url(#box)"><g class="fish"><g transform="scale(1.3)">{FISH}</g></g></g>
+</g>
+{''.join(legend)}
 </svg>
 """
 
 
-def update_readme(path: str, entries, out_dir: str):
-    """Rewrite the block between FISH markers with one picture per year."""
+def picture(rel, stem, alt):
+    return (
+        "<picture>\n"
+        f'  <source media="(prefers-color-scheme: dark)" srcset="./{rel}/{stem}-dark.svg"/>\n'
+        f'  <img src="./{rel}/{stem}-light.svg" alt="{alt}" width="100%"/>\n'
+        "</picture>\n"
+    )
+
+
+def update_readme(path: str, past_years, out_dir: str):
+    """Main chart (last year) + one collapsed section per earlier year, between FISH markers."""
     start, end = "<!-- FISH:START -->", "<!-- FISH:END -->"
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -335,21 +415,26 @@ def update_readme(path: str, entries, out_dir: str):
         print(f"{path}: FISH markers not found, README left unchanged")
         return
     rel = out_dir.strip("./")
-    blocks = []
-    for year, total in entries:
-        blocks.append(
-            f"""**{year}** · {total:,} contributions
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./{rel}/fish-{year}-dark.svg"/>
-  <img src="./{rel}/fish-{year}-light.svg" alt="{year} contribution grid with a fish eating the empty days" width="100%"/>
-</picture>
-"""
+    parts = [picture(rel, "fish", "Contribution graph with a fish eating the empty days")]
+    for year, total in past_years:
+        parts.append(
+            f"<details>\n<summary>{year} · {total:,} contributions</summary>\n<br/>\n\n"
+            + picture(rel, f"fish-{year}", f"{year} contribution graph")
+            + "</details>\n"
         )
-    new = text[: text.index(start) + len(start)] + "\n" + "\n".join(blocks) + text[text.index(end):]
+    block = "\n".join(parts)
+    new = text[: text.index(start) + len(start)] + "\n" + block + text[text.index(end):]
     with open(path, "w", encoding="utf-8") as f:
         f.write(new)
-    print(f"updated {path} with {len(entries)} year(s)")
+    print(f"updated {path}: last year + {len(past_years)} earlier year(s)")
+
+
+def write_pair(out_dir, stem, weeks, title):
+    for name in THEMES:
+        path = os.path.join(out_dir, f"{stem}-{name}.svg")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(build_svg(weeks, name, title))
+        print(f"wrote {path}  ({os.path.getsize(path) / 1024:.0f} KB)")
 
 
 def main():
@@ -357,32 +442,35 @@ def main():
     ap.add_argument("--user", default=os.getenv("GITHUB_USER", ""))
     ap.add_argument("--out", default="dist")
     ap.add_argument("--readme", help="README to update between FISH markers")
-    ap.add_argument("--max-years", type=int, default=6, help="newest N years to draw")
+    ap.add_argument("--max-years", type=int, default=5, help="how many earlier years to include")
     ap.add_argument("--demo", action="store_true", help="use random data instead of the GitHub API")
     args = ap.parse_args()
 
     this_year = dt.date.today().year
     if args.demo:
-        years = list(range(this_year, this_year - 3, -1))
+        last = demo_last_year()
+        past = list(range(this_year - 1, this_year - 4, -1))
         get = demo_year
     else:
         token = os.getenv("GITHUB_TOKEN")
         if not (token and args.user):
             raise SystemExit("Set GITHUB_TOKEN and --user (or use --demo).")
+        last = fetch_last_year(args.user, token)
         created = graphql(CREATED_QUERY, {"login": args.user}, token)["user"]["createdAt"]
-        first = int(created[:4])
-        years = list(range(this_year, first - 1, -1))[: args.max_years]
+        past = list(range(this_year - 1, int(created[:4]) - 1, -1))[: args.max_years]
         get = lambda y: fetch_year(args.user, token, y)
 
     os.makedirs(args.out, exist_ok=True)
+
+    # 1) main chart: the last 12 months, like the GitHub profile
+    weeks, total = last
+    write_pair(args.out, "fish", weeks, f"{total:,} contributions in the last year")
+
+    # 2) earlier calendar years
     entries = []
-    for year in years:
+    for year in past:
         weeks, total = get(year)
-        for name in THEMES:
-            path = os.path.join(args.out, f"fish-{year}-{name}.svg")
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(build_svg(weeks, name))
-            print(f"wrote {path}  ({os.path.getsize(path) / 1024:.0f} KB)")
+        write_pair(args.out, f"fish-{year}", weeks, f"{total:,} contributions in {year}")
         entries.append((year, total))
 
     if args.readme:
