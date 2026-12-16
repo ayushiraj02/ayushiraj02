@@ -20,17 +20,6 @@ Software engineer in Chandigarh, India. I build backend services in Python and w
 - **Frameworks:** Flask
 - **Cloud and tooling:** Google Cloud Platform, Git, GitHub Actions
 
-### Selected work
-
-| Project | Description |
-|---|---|
-| [AI-Job-Assistant](https://github.com/ayushiraj02/AI-Job-Assistant-) | Fetches job listings, filters them with AI and supports auto-apply. Python. |
-| [Cognitive Web Agents](https://github.com/ayushiraj02/Cognitive_Web_agents_Flask) | Web agents served through a Flask application. |
-| [MCP Search Tool](https://github.com/ayushiraj02/MCP_search-tool) | Search tool built on the Model Context Protocol. Python. |
-| [Rainfall Prediction](https://github.com/ayushiraj02/Binary-Prediction-with-a-Rainfall-Dataset) | Binary classification entry for a Kaggle competition. |
-| [Hospital Management System](https://github.com/ayushiraj02/Hospital-Management-System_updated) | Patient and records management application. TypeScript. |
-| [Portfolio](https://github.com/ayushiraj02/Portfolio--Ayushi-Raj) | Personal portfolio website. TypeScript. |
-
 ### Activity
 
 <picture>
