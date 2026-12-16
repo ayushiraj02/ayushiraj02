@@ -31,22 +31,25 @@ PAD_R = 14
 PAD_B = 6
 
 # ---------------------------------------------------------------- themes ----
+# One hue (teal) in different shades
 THEMES = {
     "light": {
-        "empty": "#ebedf0",
-        "levels": ["#ebedf0", "#b6e3ff", "#54aeff", "#0969da", "#0a3069"],
-        "text": "#57606a",
-        "bubble": "#54aeff",
-        "drop": "#0969da",
-        "ripple": "#54aeff",
+        "levels": ["#ebf2f1", "#b7e4dc", "#5fbfb0", "#1f8f80", "#0f5c54"],
+        "text": "#4a6964",
+        "bubble": "#1f8f80",
+        "drop": "#5fbfb0",
+        "ripple": "#5fbfb0",
+        "body1": "#2aa898", "body2": "#0f5c54", "fin": "#0f766e",
+        "stripe": "#b7e4dc", "pupil": "#042f2e", "eye_ring": "#0f5c54",
     },
     "dark": {
-        "empty": "#161b22",
-        "levels": ["#161b22", "#0c2d6b", "#1158c7", "#388bfd", "#79c0ff"],
-        "text": "#8b949e",
-        "bubble": "#79c0ff",
-        "drop": "#a5d6ff",
-        "ripple": "#388bfd",
+        "levels": ["#15201f", "#134e4a", "#0f766e", "#14b8a6", "#5eead4"],
+        "text": "#7f9e99",
+        "bubble": "#5eead4",
+        "drop": "#2dd4bf",
+        "ripple": "#14b8a6",
+        "body1": "#99f6e4", "body2": "#14b8a6", "fin": "#2dd4bf",
+        "stripe": "#0f766e", "pupil": "#042f2e", "eye_ring": "#0f766e",
     },
 }
 
@@ -137,24 +140,22 @@ def pct(t, total):
 # ------------------------------------------------------------------ fish ----
 FISH = """
 <g class="fish-orient">
-  <g class="tail"><path d="M-8 0 L-16 -6.5 Q-13.5 0 -16 6.5 Z" fill="#ff7a59"/></g>
-  <path d="M-4 -6 Q0.5 -12 6 -5.5 Z" fill="#ff8f6b"/>
+  <g class="tail"><path d="M-8 0 L-16 -6.5 Q-13.5 0 -16 6.5 Z" fill="{fin}"/></g>
+  <path d="M-4 -6 Q0.5 -12 6 -5.5 Z" fill="{fin}"/>
   <ellipse cx="0" cy="0" rx="10.5" ry="7.2" fill="url(#fishBody)"/>
-  <path d="M-3 -6.2 Q-5.2 0 -3 6.2" stroke="#ffd7a8" stroke-width="1.4" fill="none" opacity=".9"/>
-  <ellipse cx="1" cy="3" rx="6" ry="2.4" fill="#fff" opacity=".35"/>
-  <path d="M-1 2.5 Q-4 6 -6.5 4.5 Q-4 3.2 -1 2.5 Z" fill="#ff8f6b"/>
-  <circle cx="5.2" cy="-2" r="2.6" fill="#fff"/>
-  <circle cx="5.9" cy="-1.8" r="1.45" fill="#1f2328"/>
-  <circle cx="6.4" cy="-2.4" r=".5" fill="#fff"/>
-  <circle cx="3.2" cy="2.1" r="1.4" fill="#ff8fa3" opacity=".75"/>
-  <g class="mouth"><path d="M9.2 1 Q10.6 1.9 9.4 2.8" stroke="#8a3b12" stroke-width=".9" fill="none" stroke-linecap="round"/></g>
+  <path d="M-3 -6.2 Q-5.2 0 -3 6.2" stroke="{stripe}" stroke-width="1.3" fill="none"/>
+  <path d="M-1 2.5 Q-4 6 -6.5 4.5 Q-4 3.2 -1 2.5 Z" fill="{fin}"/>
+  <circle cx="5.2" cy="-2" r="2.6" fill="#ffffff" stroke="{eye_ring}" stroke-width=".5"/>
+  <circle cx="5.9" cy="-1.8" r="1.45" fill="{pupil}"/>
+  <circle cx="6.4" cy="-2.4" r=".5" fill="#ffffff"/>
+  <g class="mouth"><path d="M9.2 1 Q10.6 1.9 9.4 2.8" stroke="{pupil}" stroke-width=".9" fill="none" stroke-linecap="round"/></g>
 </g>
 <g class="splash">
   <circle class="b b1" cx="11" cy="-7" r="1.6"/>
   <circle class="b b2" cx="8" cy="-10" r="1.1"/>
   <circle class="b b3" cx="13" cy="-11" r=".8"/>
-  <path class="d d1" d="M0 -3.2 Q2 0 0 1.4 Q-2 0 0 -3.2 Z" transform="translate(-6 -10)"/>
-  <path class="d d2" d="M0 -3.2 Q2 0 0 1.4 Q-2 0 0 -3.2 Z" transform="translate(4 11)"/>
+  <path class="d d1" d="M0 -3.2 Q2 0 0 1.4 Q-2 0 0 -3.2 Z"/>
+  <path class="d d2" d="M0 -3.2 Q2 0 0 1.4 Q-2 0 0 -3.2 Z"/>
 </g>"""
 
 
@@ -278,7 +279,7 @@ text{{fill:{th['text']};font:10px -apple-system,BlinkMacSystemFont,'Segoe UI',He
 .mouth{{transform-origin:9.5px 1.9px;animation:chomp .3s ease-in-out infinite alternate}}
 @keyframes wag{{from{{transform:rotate(-16deg)}}to{{transform:rotate(16deg)}}}}
 @keyframes chomp{{from{{transform:scale(1,1)}}to{{transform:scale(1.25,.45)}}}}
-.b{{fill:{th['bubble']};fill-opacity:.35;stroke:{th['bubble']};stroke-width:.8;animation:rise 1.6s ease-out infinite}}
+.b{{fill:{th['bubble']};fill-opacity:.2;stroke:{th['bubble']};stroke-width:.8;animation:rise 1.6s ease-out infinite}}
 .b2{{animation-delay:-.55s}} .b3{{animation-delay:-1.1s}}
 @keyframes rise{{0%{{transform:translate(0,4px);opacity:0}}20%{{opacity:1}}100%{{transform:translate(3px,-12px);opacity:0}}}}
 .d{{fill:{th['drop']};opacity:.85}}
@@ -294,15 +295,15 @@ text{{fill:{th['text']};font:10px -apple-system,BlinkMacSystemFont,'Segoe UI',He
 <title>Fish eating blank contribution days</title>
 <defs>
   <linearGradient id="fishBody" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#ffc857"/>
-    <stop offset="1" stop-color="#ff6f61"/>
+    <stop offset="0" stop-color="{th['body1']}"/>
+    <stop offset="1" stop-color="{th['body2']}"/>
   </linearGradient>
 </defs>
 <style>{''.join(css)}</style>
 {''.join(labels)}
 {''.join(rects)}
 {''.join(ripples)}
-<g class="fish"><g transform="scale(1.3)">{FISH}</g></g>
+<g class="fish"><g transform="scale(1.3)">{FISH.format(**th)}</g></g>
 </svg>
 """
 
