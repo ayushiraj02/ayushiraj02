@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "scripts/**"
+      - "profile-3d-settings.json"
       - ".github/workflows/profile-art.yml"
 
 permissions:
@@ -19,11 +20,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # 1) 3D contribution graph  ->  profile-3d-contrib/*.svg
+      # 1) Teal 3D contribution graph  ->  profile-3d-contrib/profile-mono.svg
       - uses: yoshi389111/github-profile-3d-contrib@latest
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           USERNAME: ${{ github.repository_owner }}
+          SETTING_JSON: profile-3d-settings.json
+
+      # The language pie chart always uses colours, so map them to teal shades
+      - name: Apply teal palette to 3D graph
+        run: python3 scripts/mono_svg.py profile-3d-contrib/profile-mono.svg
 
       # 2) Fish that eats blank days  ->  dist/fish-light.svg, dist/fish-dark.svg
       - name: Generate fish animation
