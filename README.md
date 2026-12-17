@@ -36,7 +36,7 @@ Software engineer in Chandigarh, India. I build backend services in Python and w
 </picture>
 
 <details>
-<summary>2025 · 181 contributions</summary>
+<summary>2025 · 178 contributions</summary>
 <br/>
 
 <picture>
@@ -46,7 +46,7 @@ Software engineer in Chandigarh, India. I build backend services in Python and w
 </details>
 
 <details>
-<summary>2024 · 62 contributions</summary>
+<summary>2024 · 47 contributions</summary>
 <br/>
 
 <picture>
@@ -56,7 +56,7 @@ Software engineer in Chandigarh, India. I build backend services in Python and w
 </details>
 
 <details>
-<summary>2023 · 12 contributions</summary>
+<summary>2023 · 10 contributions</summary>
 <br/>
 
 <picture>
