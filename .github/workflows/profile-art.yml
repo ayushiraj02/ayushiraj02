@@ -22,13 +22,16 @@ jobs:
       # 1) 3D contribution graph in GitHub green  ->  profile-3d-contrib/*.svg
       - uses: yoshi389111/github-profile-3d-contrib@latest
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
           USERNAME: ${{ github.repository_owner }}
 
-      # 2) Golden fish eating blank days, one chart per year
-      #    -> dist/fish-<year>-light.svg / -dark.svg, and the year list in README.md
+      # 2) Golden fish eating blank days in the last 12 months
+      #    -> dist/fish-light.svg / fish-dark.svg, and the chart block in README.md
       - name: Generate fish animations
         env:
+          # GH_PAT = your own personal access token (scope: read:user).
+          # Without it only PUBLIC contributions are visible and private-repo days show as blank.
+          GH_PAT: ${{ secrets.GH_PAT }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/fish_eater.py --user "${{ github.repository_owner }}" --out dist --readme README.md
 
