@@ -10,8 +10,14 @@ If --readme is given, the section between <!-- FISH:START --> and
 <!-- FISH:END --> is rewritten: the main chart is shown, and each earlier
 year sits in a collapsed section the visitor can click open.
 
+Token
+  The default Actions GITHUB_TOKEN is a bot token: GitHub only shows it your
+  PUBLIC contributions, so private-repo days come out blank. Set GH_PAT (a
+  personal access token of your own, scope read:user) and it is used instead,
+  so the chart matches your profile graph.
+
 Usage
-  python scripts/fish_eater.py --user ayushiraj02 --out dist --readme README.md   # live (needs GITHUB_TOKEN)
+  python scripts/fish_eater.py --user ayushiraj02 --out dist --readme README.md   # live (needs GH_PAT or GITHUB_TOKEN)
   python scripts/fish_eater.py --demo --out dist                                  # random demo data
 
 Standard library only — no pip installs needed.
@@ -22,6 +28,7 @@ import json
 import math
 import os
 import random
+import re
 import urllib.request
 
 # ---------------------------------------------------------------- layout ----
@@ -115,6 +122,7 @@ LAST_YEAR_QUERY = """
 query($login: String!) {
   user(login: $login) {
     contributionsCollection {
+      restrictedContributionsCount
       contributionCalendar {
         totalContributions
         weeks { contributionDays { date weekday contributionLevel } }
@@ -126,7 +134,12 @@ query($login: String!) {
 
 def fetch_last_year(user: str, token: str):
     """The same rolling 12-month calendar GitHub shows on the profile page."""
-    cal = graphql(LAST_YEAR_QUERY, {"login": user}, token)["user"]["contributionsCollection"]["contributionCalendar"]
+    coll = graphql(LAST_YEAR_QUERY, {"login": user}, token)["user"]["contributionsCollection"]
+    hidden = coll.get("restrictedContributionsCount") or 0
+    if hidden:
+        print(f"WARNING: {hidden} private contribution(s) are hidden from this token. "
+              "Set the GH_PAT secret to a personal access token so the chart matches your profile.")
+    cal = coll["contributionCalendar"]
     weeks = [
         [(d["date"], d["weekday"], LEVEL_MAP.get(d["contributionLevel"], 0)) for d in w["contributionDays"]]
         for w in cal["weeks"]
@@ -442,25 +455,35 @@ def main():
     ap.add_argument("--user", default=os.getenv("GITHUB_USER", ""))
     ap.add_argument("--out", default="dist")
     ap.add_argument("--readme", help="README to update between FISH markers")
-    ap.add_argument("--max-years", type=int, default=5, help="how many earlier years to include")
+    ap.add_argument("--max-years", type=int, default=0,
+                    help="how many earlier calendar years to add as collapsed charts (0 = only the last 12 months)")
     ap.add_argument("--demo", action="store_true", help="use random data instead of the GitHub API")
     args = ap.parse_args()
 
     this_year = dt.date.today().year
     if args.demo:
         last = demo_last_year()
-        past = list(range(this_year - 1, this_year - 4, -1))
+        past = list(range(this_year - 1, this_year - 1 - args.max_years, -1))
         get = demo_year
     else:
-        token = os.getenv("GITHUB_TOKEN")
+        # A personal token sees private contributions; the Actions bot token does not.
+        token = os.getenv("GH_PAT") or os.getenv("GITHUB_TOKEN")
         if not (token and args.user):
-            raise SystemExit("Set GITHUB_TOKEN and --user (or use --demo).")
+            raise SystemExit("Set GH_PAT (or GITHUB_TOKEN) and --user (or use --demo).")
+        print("using", "GH_PAT (personal token)" if os.getenv("GH_PAT") else "GITHUB_TOKEN (public contributions only)")
         last = fetch_last_year(args.user, token)
         created = graphql(CREATED_QUERY, {"login": args.user}, token)["user"]["createdAt"]
         past = list(range(this_year - 1, int(created[:4]) - 1, -1))[: args.max_years]
         get = lambda y: fetch_year(args.user, token, y)
 
     os.makedirs(args.out, exist_ok=True)
+
+    # remove year charts that are no longer shown (e.g. old fish-2025-*.svg)
+    keep = {f"fish-{y}-{name}.svg" for y in past for name in THEMES}
+    for fname in os.listdir(args.out):
+        if re.fullmatch(r"fish-\d{4}-(light|dark)\.svg", fname) and fname not in keep:
+            os.remove(os.path.join(args.out, fname))
+            print(f"removed {os.path.join(args.out, fname)}")
 
     # 1) main chart: the last 12 months, like the GitHub profile
     weeks, total = last
